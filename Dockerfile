@@ -15,3 +15,6 @@ RUN ! ldd /usr/local/bin/node | grep "not found" \
 # Stops the social-image route from fetching any address a visitor names.
 COPY patch-social-image.cjs /tmp/
 RUN node /tmp/patch-social-image.cjs && rm /tmp/patch-social-image.cjs
+# v6.2.0 has Next.js 16.1.5; CVE-2026-44578 is fixed in 16.2.5.
+COPY patch-next-upgrade.cjs /tmp/
+RUN node /tmp/patch-next-upgrade.cjs /calcom && rm /tmp/patch-next-upgrade.cjs
