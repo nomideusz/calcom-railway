@@ -2,13 +2,13 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/calcom-production?referralCode=sLjDXb&utm_medium=integration&utm_source=button&utm_campaign=calcom-production)
 
-[Cal.com](https://cal.com/) is the open-source Calendly alternative: public booking pages, event types with custom durations and questions, availability schedules, buffer times, Google Calendar and Meet sync, video links, webhooks and embeddable booking widgets. This template runs the official Cal.com image with Postgres, generates every secret for you, and points the app at your Railway domain without rebuilding the image.
+[Cal.com](https://cal.com/) is the open-source Calendly alternative: public booking pages, event types with custom durations and questions, availability schedules, buffer times, Google Calendar and Meet sync, video links, webhooks and embeddable booking widgets. This template runs the official Cal.com image, with two security fixes added, and Postgres. It generates every secret for you and points the app at your Railway domain without rebuilding the image.
 
 ## About Hosting Cal.com
 
 The stack is two services: Cal.com and Postgres.
 
-- **Upstream's own image, pinned.** Cal.com runs from the official `calcom/cal.com` image at a fixed tag (`v6.2.0`), not `latest`, so a redeploy never surprises you with an untested version.
+- **Upstream's image, pinned and patched.** The image is the official `calcom/cal.com:v6.2.0` with a current Node.js and one route closed (see **Security fixes** below). It is built in public from the [template source](https://github.com/two-workspaces/calcom) and pinned to a fixed tag, so a redeploy never surprises you with an untested version.
 - **Your URL, no rebuild.** Cal.com bakes its public URL into the Next.js build. The start command rewrites the built URL to `NEXT_PUBLIC_WEBAPP_URL` on every boot (upstream's own replace script), so booking links, emails and OAuth callbacks use your Railway domain or custom domain.
 - **Migrations on every boot.** The start command waits for Postgres, applies Cal.com's Prisma migrations and seeds the app store before the server starts. Railway's health check (`/api/auth/session`) only switches traffic once that is done; first boot applies about 590 migrations and takes a minute or two.
 - **Lean start.** The server is started with `next start` directly instead of upstream's `yarn` + `turbo` wrapper, which cuts about 350 MB of idle memory and keeps every environment variable visible to the app.
@@ -51,6 +51,13 @@ The stack is two services: Cal.com and Postgres.
 **Back up the encryption key.** `CALENDSO_ENCRYPTION_KEY` encrypts connected calendar and app credentials in the database. Changing or losing it breaks every connected calendar.
 
 **About versions.** In 2026 Cal.com moved its open-source code to [Cal.diy](https://github.com/calcom/cal.diy) (MIT, enterprise code removed), which publishes no Docker image. `v6.2.0` is the last official Cal.com image and includes the fixes for every Cal.com security advisory published as of October 2026. The template will move to an official Cal.diy image once one is released.
+
+**Security fixes.** The official `v6.2.0` image has two holes that Cal.com hasn't published a fixed image for. This template's image closes both:
+
+- It runs Node.js 20, which gets no more updates and has a memory corruption (CVE-2026-111497). Here Cal.com runs on Node.js 22.24.0.
+- `/api/social/og/image`, which draws the preview picture for a booking link, downloaded any address a visitor gave it, without a sign-in, including services on your private network. Here it only loads avatars and app icons from your own instance, Google profile pictures and ui-avatars.com placeholders. A picture from anywhere else is left out of the preview.
+
+**Updating an older deploy.** Deploys from before 2026-12-31 run the official image without these fixes, and Railway doesn't offer updates for it. Open **Settings > Source** on the Cal.com service, set the image to `ghcr.io/two-workspaces/calcom:2a140b3` and deploy. The Cal.com version, database and settings stay the same, and you can go back by setting `calcom/cal.com:v6.2.0` again. A Postgres backup first is still a good habit.
 
 **Resources.** On Railway the Cal.com server used about 730 MB right after first boot and settled around 950 MB once the dashboard and booking pages had been used; Postgres used about 180 MB. Next.js runs out of heap at 512 MB, so Cal.com needs the Hobby plan or higher (it will not run on the Trial plan).
 
